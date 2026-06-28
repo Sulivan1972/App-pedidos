@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gestor Pedidos Conservas</title>
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Conservas">
+    
+    <script src="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+
+    <style>
+        body { -webkit-tap-highlight-color: transparent; font-family: -apple-system, BlinkMacSystemFont, sans-serif; }
+        .tab-content { display: none; }
+        .tab-content.active { display: flex; flex-direction: column; }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen pb-24">
+
+    <div class="max-w-md mx-auto bg-white min-h-screen shadow-md flex flex-col justify-between relative">
+        
+        <div class="bg-indigo-600 text-white p-4 sticky top-0 z-20 shadow-sm flex justify-between items-center">
+            <h1 id="app-title" class="text-xl font-bold">Nuevo Pedido</h1>
+            <span class="text-xs bg-indigo-500 px-2 py-1 rounded-full font-mono">v2.1</span>
+        </div>
+
+        <div class="flex-grow p-4">
+            
+            <div id="tab-order" class="tab-content active space-y-4">
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide">Seleccionar Cliente</label>
+                    <select id="order-client-select" onchange="loadClientConditions()" class="w-full p-3 rounded-lg border border-gray-300 bg-white text-base">
+                        </select>
+                    <div id="client-info-preview" class="text-xs text-gray-500 hidden mt-1">
+                        <span class="font-semibold text-indigo-600">Condiciones:</span> <span id="preview-conditions">-</span>
+                    </div>
+                </div>
+
+                <div class="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide">Observaciones del Pedido</label>
+                    <textarea id="order-observations" rows="2" placeholder="Notas internas, horario de entrega, comentarios..." 
+                              class="w-full p-3 rounded-lg border border-gray-300 bg-white text-base resize-none focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="block text-xs font-bold text-gray-500 uppercase tracking-wide px-1">Productos en Catálogo</label>
+                    <div id="order-product-list" class="space-y-2">
+                        </div>
+                </div>
+            </div>
+
+            <div id="tab-clients" class="tab-content space-y-4">
+                <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 space-y-3">
+                    <h3 class="text-sm font-bold text-indigo-900 uppercase">Añadir Nuevo Cliente</h3>
+                    <input type="text" id="new-client-name" placeholder="Nombre Comercial / Empresa" class="w-full p-2.5 text-sm rounded-lg border border-gray-300">
+                    <input type="email" id="new-client-email" placeholder="Correo electrónico de facturación" class="w-full p-2.5 text-sm rounded-lg border border-gray-300">
+                    <input type="text" id="new-client-conditions" placeholder="Condiciones (Ej: Transferencia 30 días, Contado)" class="w-full p-2.5 text-sm rounded-lg border border-gray-300">
+                    <button onclick="addClient()" class="w-full bg-indigo-600 text-white text-sm font-bold py-2 rounded-lg hover:bg-indigo-700">Guardar Cliente</button>
+                </div>
+
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide px-1">Clientes Registrados</h3>
+                    <div id="db-clients-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+            <div id="tab-products" class="tab-content space-y-4">
+                <div class="bg-green-50 p-4 rounded-xl border border-green-100 space-y-3">
+                    <h3 class="text-sm font-bold text-green-900 uppercase">Añadir / Modificar Producto</h3>
+                    <input type="text" id="new-prod-name" placeholder="Nombre de la Conserva y Formato" class="w-full p-2.5 text-sm rounded-lg border border-gray-300">
+                    <input type="number" step="0.01" id="new-prod-price" placeholder="Precio por Unidad (€)" class="w-full p-2.5 text-sm rounded-lg border border-gray-300">
+                    <button onclick="addProduct()" class="w-full bg-green-600 text-white text-sm font-bold py-2 rounded-lg hover:bg-green-700">Guardar Producto</button>
+                </div>
+
+                <div class="space-y-2">
+                    <h3 class="text-xs font-bold text-gray-500 uppercase tracking-wide px-1">Tarifa de Precios Actual</h3>
+                    <div id="db-products-list" class="space-y-2"></div>
+                </div>
+            </div>
+
+        </div>
+
+        <div id="order-bar" class="p-4 bg-gray-50 border-t border-gray-200 sticky bottom-16 left-0 right-0 z-10">
+            <div class="flex justify-between items-center mb-2 px-1">
+                <span class="text-sm text-gray-600 font-medium">Total Pedido:</span>
+                <span id="totalPrice" class="text-2xl font-black text-indigo-600">0.00 €</span>
+            </div>
+            <button onclick="processOrder()" class="w-full bg-green-600 text-white font-bold py-3 rounded-xl shadow-md text-center block text-base active:scale-95 transition">
+                Generar y Enviar PDF
+            </button>
+        </div>
+
+        <div class="fixed bottom-0 left-0 right-0 max-w-md mx-auto bg-white border-t border-gray-200 h-16 flex justify-around items-center z-30 px-2">
+            <button onclick="switchTab('order', 'Nuevo Pedido')" id="btn-tab-order" class="flex flex-col items-center text-indigo-600 font-semibold transition text-xs space-y-0.5">
+                <span class="text-xl">🛒</span>
+                <span>Pedido</span>
+            </button>
+            <button onclick="switchTab('clients', 'Base de Clientes')" id="btn-tab-clients" class="flex flex-col items-center text-gray-400 transition text-xs space-y-0.5">
+                <span class="text-xl">👥</span>
+                <span>Clientes</span>
+            </button>
+            <button onclick="switchTab('products', 'Productos y Precios')" id="btn-tab-products" class="flex flex-col items-center text-gray-400 transition text-xs space-y-0.5">
+                <span class="text-xl">🐟</span>
+                <span>Productos</span>
+            </button>
+        </div>
+
+    </div>
+
+    <div class="hidden">
+        <div id="pdf-template" class="p-12 bg-white text-gray-800" style="width: 800px; font-size: 14px;">
+            <div class="flex justify-between items-start border-b-2 border-indigo-600 pb-6">
+                <div>
+                    <h1 class="text-3xl font-black text-indigo-600 tracking-tight">HOJA DE PEDIDO</h1>
+                    <p class="text-gray-500 text-sm mt-1">Distribución de Conservas de Alta Calidad</p>
+                </div>
+                <div class="text-right text-sm">
+                    <p class="font-bold">Fecha de Emisión:</p>
+                    <p id="pdf-date"></p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 my-6 bg-gray-50 p-4 rounded-xl border border-gray-100">
+                <div>
+                    <p class="text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">Cliente / Empresa</p>
+                    <p id="pdf-client-name" class="text-lg font-bold text-gray-900"></p>
+                    <p id="pdf-client-email" class="text-sm text-gray-600"></p>
+                </div>
+                <div class="text-right">
+                    <p class="text-xs font-bold text-indigo-600 uppercase tracking-wider mb-1">Condiciones de Pago</p>
+                    <p id="pdf-client-conditions" class="text-sm font-medium text-gray-800 bg-white inline-block px-3 py-1 rounded border shadow-sm"></p>
+                </div>
+            </div>
+
+            <div id="pdf-obs-container" class="my-6 p-4 bg-yellow-50 rounded-xl border border-yellow-150 hidden">
+                <p class="text-xs font-bold text-yellow-800 uppercase tracking-wider mb-1">Observaciones</p>
+                <p id="pdf-observations-text" class="text-sm text-gray-700 italic"></p>
+            </div>
+
+            <table class="w-full text-left my-6 border-collapse">
+                <thead>
+                    <tr class="border-b text-xs uppercase text-gray-400 font-bold tracking-wider">
+                        <th class="py-3">Descripción Producto</th>
+                        <th class="py-3 text-right">Cant.</th>
+                        <th class="py-3 text-right">Precio ud.</th>
+                        <th class="py-3 text-right">Subtotal</th>
+                    </tr>
+                </thead>
+                <tbody id="pdf-items" class="divide-y text-gray-700"></tbody>
+            </table>
+
+            <div class="flex justify-between items-center mt-12 bg-gray-100 p-4 rounded-xl">
+                <span class="text-gray-500 italic text-xs">Este documento sirve como confirmación de pedido en firme.</span>
+                <div class="text-right">
+                    <span class="text-sm font-bold text-gray-500 mr-2">TOTAL NETO:</span>
+                    <span id="pdf-total" class="text-2xl font-black text-indigo-600"></span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const defaultProducts = [
+            { id: 1, name: "Atún en Aceite de Oliva (Pack 3)", price: 3.50 },
+            { id: 2, name: "Mejillones en Escabeche", price: 4.80 },
+            { id: 3, name: "Berberechos al Natural", price: 6.20 },
+            { id: 4, name: "Sardinillas en Aceite de Oliva", price: 2.90 },
+            { id: 5, name: "Anchoas del Cantábrico", price: 5.50 }
+        ];
+
+        const defaultClients = [
+            { id: 1, name: "Conservas y Ultramarinos S.L.", email: "compras@ultramarinossl.com", conditions: "Giro Comercial a 30 días" },
+            { id: 2, name: "Almacenes del Sur", email: "facturas@almacenessur.es", conditions: "Pago al Contado" }
+        ];
+
+        let dbProducts = JSON.parse(localStorage.getItem('db_products')) || defaultProducts;
+        let dbClients = JSON.parse(localStorage.getItem('db_clients')) || defaultClients;
+        let currentCart = {};
+
+        function saveData() {
+            localStorage.setItem('db_products', JSON.stringify(dbProducts));
+            localStorage.setItem('db_clients', JSON.stringify(dbClients));
+        }
+
+        function switchTab(tabId, title) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`tab-${tabId}`).classList.add('active');
+            document.getElementById('app-title').innerText = title;
+
+            const tabs = ['order', 'clients', 'products'];
+            tabs.forEach(t => {
+                const btn = document.getElementById(`btn-tab-${t}`);
+                if(t === tabId) {
+                    btn.classList.add('text-indigo-600');
+                    btn.classList.remove('text-gray-400');
+                } else {
+                    btn.classList.remove('text-indigo-600');
+                    btn.classList.add('text-gray-400');
+                }
+            });
+
+            document.getElementById('order-bar').style.display = (tabId === 'order') ? 'block' : 'none';
+            renderAll();
+        }
+
+        function renderAll() {
+            const select = document.getElementById('order-client-select');
+            const currentSelected = select.value;
+            select.innerHTML = '<option value="">-- Selecciona un Cliente --</option>';
+            dbClients.forEach(c => {
+                select.innerHTML += `<option value="${c.id}">${c.name}</option>`;
+            });
+            if(currentSelected) select.value = currentSelected;
+
+            const orderProdList = document.getElementById('order-product-list');
+            orderProdList.innerHTML = '';
+            dbProducts.forEach(p => {
+                const qty = currentCart[p.id] || 0;
+                orderProdList.innerHTML += `
+                    <div class="flex justify-between items-center bg-white p-3.5 rounded-xl border border-gray-200 shadow-sm">
+                        <div class="pr-2">
+                            <p class="font-semibold text-gray-800 text-sm">${p.name}</p>
+                            <p class="text-xs text-indigo-600 font-medium">${p.price.toFixed(2)} €/ud</p>
+                        </div>
+                        <div class="flex items-center space-x-3">
+                            <button onclick="updateCartQty(${p.id}, -1)" class="w-8 h-8 rounded-full bg-gray-100 text-red-600 font-bold flex items-center justify-center active:bg-gray-200">-</button>
+                            <span class="w-6 text-center font-bold text-gray-800">${qty}</span>
+                            <button onclick="updateCartQty(${p.id}, 1)" class="w-8 h-8 rounded-full bg-gray-100 text-green-600 font-bold flex items-center justify-center active:bg-gray-200">+</button>
+                        </div>
+                    </div>`;
+            });
+
+            const dbClientsList = document.getElementById('db-clients-list');
+            dbClientsList.innerHTML = '';
+            dbClients.forEach(c => {
+                dbClientsList.innerHTML += `
+                    <div class="bg-white p-3 rounded-lg border border-gray-200 flex justify-between items-center text-sm">
+                        <div>
+                            <p class="font-bold text-gray-800">${c.name}</p>
+                            <p class="text-xs text-gray-500">${c.email} | <span class="text-indigo-600 font-medium">${c.conditions}</span></p>
+                        </div>
+                        <button onclick="deleteClient(${c.id})" class="text-red-500 text-xs font-semibold px-2 py-1 bg-red-50 rounded">Borrar</button>
+                    </div>`;
+            });
+
+            const dbProductsList = document.getElementById('db-products-list');
+            dbProductsList.innerHTML = '';
+            dbProducts.forEach(p => {
+                dbProductsList.innerHTML += `
+                    <div class="bg-white p-3 rounded-lg border border-gray-200 flex justify-between items-center text-sm">
+                        <div>
+                            <p class="font-bold text-gray-800">${p.name}</p>
+                            <p class="text-xs font-mono font-bold text-green-600">${p.price.toFixed(2)} €</p>
+                        </div>
+                        <button onclick="deleteProduct(${p.id})" class="text-red-500 text-xs font-semibold px-2 py-1 bg-red-50 rounded">Borrar</button>
+                    </div>`;
+            });
+
+            calculateOrderTotal();
+        }
+
+        function loadClientConditions() {
+            const clientId = document.getElementById('order-client-select').value;
+            const previewDiv = document.getElementById('client-info-preview');
+            if(clientId) {
+                const client = dbClients.find(c => c.id == clientId);
+                document.getElementById('preview-conditions').innerText = client.conditions;
+                previewDiv.classList.remove('hidden');
+            } else {
+                previewDiv.classList.add('hidden');
+            }
+        }
+
+        function updateCartQty(prodId, change) {
+            if(!currentCart[prodId]) currentCart[prodId] = 0;
+            currentCart[prodId] += change;
+            if(currentCart[prodId] <= 0) delete currentCart[prodId];
+            renderAll();
+        }
+
+        function calculateOrderTotal() {
+            let total = 0;
+            for(let id in currentCart) {
+                let p = dbProducts.find(prod => prod.id == id);
+                if(p) total += p.price * currentCart[id];
+            }
+            document.getElementById('totalPrice').innerText = total.toFixed(2) + " €";
+            return total;
+        }
+
+        function addClient() {
+            const name = document.getElementById('new-client-name').value.trim();
+            const email = document.getElementById('new-client-email').value.trim();
+            const conditions = document.getElementById('new-client-conditions').value.trim();
+
+            if(!name || !email) return alert("Nombre y Email son obligatorios.");
+
+            dbClients.push({ id: Date.now(), name, email, conditions: conditions || "No especificadas" });
+            saveData();
+            renderAll();
+
+            document.getElementById('new-client-name').value = '';
+            document.getElementById('new-client-email').value = '';
+            document.getElementById('new-client-conditions').value = '';
+            alert("Cliente guardado correctamente.");
+        }
+
+        function deleteClient(id) {
+            if(confirm("¿Seguro que deseas eliminar este cliente?")) {
+                dbClients = dbClients.filter(c => c.id !== id);
+                saveData();
+                renderAll();
+            }
+        }
+
+        function addProduct() {
+            const name = document.getElementById('new-prod-name').value.trim();
+            const price = parseFloat(document.getElementById('new-prod-price').value);
+
+            if(!name || isNaN(price)) return alert("Introduce un nombre y un precio válido.");
+
+            const existingIndex = dbProducts.findIndex(p => p.name.toLowerCase() === name.toLowerCase());
+            if(existingIndex > -1) {
+                dbProducts[existingIndex].price = price;
+            } else {
+                dbProducts.push({ id: Date.now(), name, price });
+            }
+
+            saveData();
+            renderAll();
+
+            document.getElementById('new-prod-name').value = '';
+            document.getElementById('new-prod-price').value = '';
+            alert("Catálogo actualizado.");
+        }
+
+        function deleteProduct(id) {
+            if(confirm("¿Eliminar este producto de las tarifas?")) {
+                dbProducts = dbProducts.filter(p => p.id !== id);
+                delete currentCart[id];
+                saveData();
+                renderAll();
+            }
+        }
+
+        function processOrder() {
+            const clientId = document.getElementById('order-client-select').value;
+            const total = calculateOrderTotal();
+            const observations = document.getElementById('order-observations').value.trim();
+
+            if (!clientId) return alert("Por favor, selecciona un cliente para el pedido.");
+            if (total === 0) return alert("El pedido está vacío. Añade unidades.");
+
+            const client = dbClients.find(c => c.id == clientId);
+
+            // Inyectar datos fijos en el diseño del PDF
+            document.getElementById('pdf-client-name').innerText = client.name;
+            document.getElementById('pdf-client-email').innerText = client.email;
+            document.getElementById('pdf-client-conditions').innerText = client.conditions;
+            document.getElementById('pdf-date').innerText = new Date().toLocaleDateString('es-ES', { day: 'numeric', month: 'long', year: 'numeric' });
+            document.getElementById('pdf-total').innerText = total.toFixed(2) + " €";
+
+            // Manejo del bloque dinámico de Observaciones en el PDF
+            const pdfObsContainer = document.getElementById('pdf-obs-container');
+            if (observations) {
+                document.getElementById('pdf-observations-text').innerText = observations;
+                pdfObsContainer.classList.remove('hidden');
+            } else {
+                pdfObsContainer.classList.add('hidden');
+            }
+
+            // Inyectar artículos
+            const tbody = document.getElementById('pdf-items');
+            tbody.innerHTML = "";
+            for (let id in currentCart) {
+                let p = dbProducts.find(prod => prod.id == id);
+                let qty = currentCart[id];
+                if(p) {
+                    tbody.innerHTML += `
+                        <tr class="border-b">
+                            <td class="py-3 font-medium">${p.name}</td>
+                            <td class="py-3 text-right font-bold">${qty}</td>
+                            <td class="py-3 text-right">${p.price.toFixed(2)} €</td>
+                            <td class="py-3 text-right font-semibold">${(p.price * qty).toFixed(2)} €</td>
+                        </tr>`;
+                }
+            }
+
+            // Exportación a PDF
+            const element = document.getElementById('pdf-template');
+            const fileCleanName = client.name.replace(/[^a-z0-9]/gi, '_').toLowerCase();
+            const opt = {
+                margin: 0,
+                filename: `Pedido_${fileCleanName}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2, useCORS: true },
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).outputPdf('bloburl').then(function(blobUrl) {
+                const newWindow = window.open(blobUrl, '_blank');
+                if(!newWindow) alert("Permite las ventanas emergentes en Safari para ver el PDF generado.");
+            });
+        }
+
+        renderAll();
+    </script>
+</body>
+</html>
